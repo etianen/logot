@@ -323,3 +323,19 @@ def test_any_logged_reduce() -> None:
         Captured("INFO", "foo1"),  # Matching.
         Captured("INFO", "foo2"),  # Matching.
     )
+
+
+def test_any_logged_shared_prefix() -> None:
+    start = logged.info("Started")
+    assert_reduce(
+        (start >> logged.info("Completed")) | (start >> logged.error("Failed")),
+        Captured("INFO", "Started"),
+        Captured("ERROR", "Failed"),
+    )
+
+
+def test_any_logged_full_match_after_partial_match() -> None:
+    assert_reduce(
+        (logged.info("Started") >> logged.info("Completed")) | logged.info("Started"),
+        Captured("INFO", "Started"),
+    )

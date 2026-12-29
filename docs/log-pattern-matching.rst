@@ -82,3 +82,14 @@ Use the ``|`` operator to wait for *any* matching log pattern:
          logged.info("App stopped")
          | logged.error("App crashed!")
       )
+
+If multiple alternatives start with the same log, one occurrence advances all of them. For example, a single
+``"Started"`` followed by ``"Failed"`` matches the second alternative here:
+
+.. code:: python
+
+   started = logged.info("Started")
+   logot.wait_for(
+      (started >> logged.info("Completed"))
+      | (started >> logged.error("Failed"))
+   )
