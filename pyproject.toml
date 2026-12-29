@@ -44,7 +44,7 @@ python = "^3.11"
 [tool.poetry.group.dev.dependencies]
 coverage = "^7.18.0"
 furo = { version = "*", python = "^3.13" }
-hypothesis = "^6.170.14"
+hypothesis = "^6.179.0"
 mypy = "^2.4.1"
 ruff = "^0.17.4"
 sphinx = { version = "9.2.0", python = "^3.13" }
