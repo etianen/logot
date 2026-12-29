@@ -88,8 +88,12 @@ If multiple alternatives start with the same log, one occurrence advances all of
 
 .. code:: python
 
-   started = logged.info("Started")
-   logot.wait_for(
-      (started >> logged.info("Completed"))
-      | (started >> logged.error("Failed"))
-   )
+   from logot import Logot, logged
+
+   def test_app(logot: Logot) -> None:
+      app.start()
+      started = logged.info("Started")
+      logot.wait_for(
+         (started >> logged.info("Completed"))
+         | (started >> logged.error("Failed"))
+      )
