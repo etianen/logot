@@ -307,11 +307,12 @@ class _AnyLogged(_ComposedLogged):
             # Handle full reduction.
             if reduced is None:
                 return None
-            # The same record can advance several alternatives.
+            # Handle partial reduction. The same record can advance several alternatives.
             if reduced is not logged:
                 if reduced_items is None:
-                    reduced_items = list(self.logged_items)
+                    reduced_items = [*self.logged_items]
                 reduced_items[n] = reduced
+        # Handle no reduction.
         if reduced_items is None:
             return self
         return _AnyLogged(tuple(reduced_items))
