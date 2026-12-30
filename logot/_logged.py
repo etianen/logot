@@ -325,9 +325,12 @@ class _AnyLogged(_ComposedLogged):
         # Duplicates are found by equality rather than hashing, since custom matchers are not always hashable.
         alternatives: list[Logged] = []
         for logged in logged_items:
-            for alternative in logged.logged_items if isinstance(logged, cls) else (logged,):
-                if alternative not in alternatives:
-                    alternatives.append(alternative)
+            if isinstance(logged, cls):
+                for alternative in logged.logged_items:
+                    if alternative not in alternatives:
+                        alternatives.append(alternative)
+            elif logged not in alternatives:
+                alternatives.append(logged)
         # If there is a single alternative left, do not wrap it.
         if len(alternatives) == 1:
             return alternatives[0]
