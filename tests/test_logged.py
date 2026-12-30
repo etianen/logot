@@ -262,6 +262,50 @@ def test_unordered_all_logged_reduce() -> None:
     )
 
 
+def test_unordered_all_logged_reduce_ambiguous() -> None:
+    # The first "foo" can reduce either logged item, but only reducing the second leads to a full reduction.
+    assert_reduce(
+        logged.info("foo") & (logged.info("foo") >> logged.info("bar")),
+        Captured("INFO", "foo"),  # Matching.
+        Captured("INFO", "bar"),  # Matching.
+        Captured("INFO", "foo"),  # Matching.
+    )
+    # The first "bar" can finish the first logged item or start the second, but only starting the second leads to a
+    # full reduction.
+    assert_reduce(
+        (logged.info("foo") >> logged.info("bar")) & (logged.info("bar") >> logged.info("baz")),
+        Captured("INFO", "foo"),  # Matching.
+        Captured("INFO", "bar"),  # Matching.
+        Captured("INFO", "baz"),  # Matching.
+        Captured("INFO", "foo"),  # Non-matching.
+        Captured("INFO", "bar"),  # Matching.
+    )
+
+
+def test_unordered_all_logged_reduce_alternatives() -> None:
+    foo = logged.info("foo")
+    bar = logged.info("bar")
+    baz = logged.info("baz")
+    # Every logged item that can be reduced becomes an alternative.
+    assert (foo & (foo >> bar)).reduce(Captured("INFO", "foo")) == (foo >> bar) | (foo & bar)
+    # Equal logged items are interchangeable, so only the first is reduced.
+    assert (foo & foo & foo).reduce(Captured("INFO", "foo")) == foo & foo
+    assert ((foo >> bar) & (foo >> bar)).reduce(Captured("INFO", "foo")) == bar & (foo >> bar)
+    # Nested alternatives are flattened and duplicate alternatives are dropped.
+    assert (foo & (foo | bar)).reduce(Captured("INFO", "foo")) == foo | bar
+    # Reducing the logged items in a different order leads to the same partial match, so the duplicate is dropped.
+    reduced = ((foo >> bar) & (foo >> baz)).reduce(Captured("INFO", "foo"))
+    assert reduced == (bar & (foo >> baz)) | ((foo >> bar) & baz)
+    assert reduced.reduce(Captured("INFO", "foo")) == bar & baz
+
+
+def test_unordered_all_logged_reduce_unhashable() -> None:
+    # Matchers are not always hashable, so equal logged items are found by equality.
+    exc = ExampleException("boom")
+    foo = logged.error("foo", exc_info=exc)
+    assert (foo & foo & foo).reduce(Captured("ERROR", "foo", exc_info=exc)) == foo & foo
+
+
 def test_any_logged_repr() -> None:
     # Composed `Logged` are flattened from the left.
     assert (
@@ -339,3 +383,14 @@ def test_any_logged_full_match_after_partial_match() -> None:
         (logged.info("Started") >> logged.info("Completed")) | logged.info("Started"),
         Captured("INFO", "Started"),
     )
+
+
+def test_any_logged_reduce_alternatives() -> None:
+    foo = logged.info("foo")
+    bar = logged.info("bar")
+    baz = logged.info("baz")
+    bat = logged.info("bat")
+    # Nested alternatives are flattened.
+    assert ((foo >> (bar | baz)) | bat).reduce(Captured("INFO", "foo")) == bar | baz | bat
+    # Duplicate alternatives are dropped.
+    assert ((foo >> baz) | ((foo | bar) >> baz)).reduce(Captured("INFO", "foo")) == baz
