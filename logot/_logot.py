@@ -198,7 +198,8 @@ class Logot:
         try:
             wait.waiter_obj.acquire(timeout=wait.timeout)
         finally:
-            self._stop_waiting(wait)
+            self._stop_waiting()
+        wait.assert_logged()
 
     async def await_for(
         self,
@@ -224,7 +225,8 @@ class Logot:
         try:
             await wait.waiter_obj.wait(timeout=wait.timeout)
         finally:
-            self._stop_waiting(wait)
+            self._stop_waiting()
+        wait.assert_logged()
 
     def reduce(self, logged: Logged) -> Logged | None:
         """
@@ -278,13 +280,9 @@ class Logot:
             wait = self._wait = _Wait(logged=reduced, timeout=timeout, waiter_obj=waiter_obj)
             return wait
 
-    def _stop_waiting(self, wait: _Wait[Any]) -> None:
+    def _stop_waiting(self) -> None:
         with self._lock:
-            # Clear the waiter.
             self._wait = None
-            # Error if the waiter logs are not fully reduced.
-            if wait.logged is not None:
-                raise AssertionError(f"Not logged:\n\n{wait.logged}")
 
     def __repr__(self) -> str:
         return f"Logot(capturer={self.capturer!r}, timeout={self.timeout!r}, async_waiter={self.async_waiter!r})"
@@ -352,3 +350,8 @@ class _Wait(Generic[W]):
         self.logged = logged
         self.timeout = timeout
         self.waiter_obj = waiter_obj
+
+    def assert_logged(self) -> None:
+        # Only check after a normal return so we don't mask cancellation of the waiting task.
+        if self.logged is not None:
+            raise AssertionError(f"Not logged:\n\n{self.logged}")
