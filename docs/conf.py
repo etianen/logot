@@ -34,3 +34,6 @@ intersphinx_mapping = {
 }
 
 nitpicky = True
+
+# The `anyio` docs do not define a module target for intersphinx.
+nitpick_ignore = [("py:mod", "anyio")]

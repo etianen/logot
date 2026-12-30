@@ -7,4 +7,4 @@
 API reference
 -------------
 
-.. autofunction:: create_anyio_waiter
+.. autoclass:: AnyioWaiter
