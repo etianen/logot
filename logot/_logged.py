@@ -321,23 +321,13 @@ class _AnyLogged(_ComposedLogged):
         # A single alternative needs no further work. This is the usual result of an unambiguous reduction.
         if len(logged_items) == 1:
             return logged_items[0]
-        # Flatten nested logged items.
-        flat_logged_items: list[Logged] = []
+        # Flatten nested alternatives and drop duplicates, so each distinct partial match is only tracked once.
+        # Duplicates are found by equality rather than hashing, since custom matchers are not always hashable.
+        alternatives: list[Logged] = []
         for logged in logged_items:
-            if isinstance(logged, cls):
-                flat_logged_items += logged.logged_items
-            else:
-                flat_logged_items.append(logged)
-        # Attempt to de-dupe with a fast hash.
-        alternatives: list[Logged]
-        try:
-            alternatives = [*dict.fromkeys(flat_logged_items)]
-        except TypeError:
-            # Fall back to a slow equality de-dupe.
-            alternatives = []
-            for logged in flat_logged_items:
-                if logged not in alternatives:
-                    alternatives.append(logged)
+            for alternative in logged.logged_items if isinstance(logged, cls) else (logged,):
+                if alternative not in alternatives:
+                    alternatives.append(alternative)
         # If there is a single alternative left, do not wrap it.
         if len(alternatives) == 1:
             return alternatives[0]
