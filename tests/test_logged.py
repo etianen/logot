@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from logot import Captured, Logged, logged
 from tests import CustomMatcher, ExampleException, lines
 
@@ -339,3 +341,53 @@ def test_any_logged_full_match_after_partial_match() -> None:
         (logged.info("Started") >> logged.info("Completed")) | logged.info("Started"),
         Captured("INFO", "Started"),
     )
+
+
+def test_logged_mul_repr() -> None:
+    assert repr(logged.info("foo") * 1) == "log('INFO', 'foo')"
+    assert repr(1 * logged.info("foo")) == "log('INFO', 'foo')"
+    assert repr(logged.info("foo") * True) == "log('INFO', 'foo')"
+    assert repr(True * logged.info("foo")) == "log('INFO', 'foo')"
+    assert repr(logged.info("foo") * 3) == "(log('INFO', 'foo') >> log('INFO', 'foo') >> log('INFO', 'foo'))"
+    assert repr(3 * logged.info("foo")) == "(log('INFO', 'foo') >> log('INFO', 'foo') >> log('INFO', 'foo'))"
+    # Repeating an ordered composition flattens `_OrderedAllLogged`.
+    assert repr((logged.info("Poll started") >> logged.info("Poll finished")) * 2) == (
+        "(log('INFO', 'Poll started') >> log('INFO', 'Poll finished') "
+        ">> log('INFO', 'Poll started') >> log('INFO', 'Poll finished'))"
+    )
+
+
+def test_logged_mul_reduce() -> None:
+    assert_reduce(
+        (logged.info("Poll started") >> logged.info("Poll finished")) * 3,
+        Captured("INFO", "Poll started"),
+        Captured("INFO", "Poll finished"),
+        Captured("INFO", "Poll started"),
+        Captured("INFO", "Poll finished"),
+        Captured("INFO", "Poll started"),
+        Captured("INFO", "Poll finished"),
+    )
+
+
+def test_logged_mul_value_fail() -> None:
+    with pytest.raises(ValueError) as ex:
+        _ = logged.info("foo") * 0
+    assert str(ex.value) == "Invalid count: 0"
+    with pytest.raises(ValueError) as ex:
+        _ = logged.info("foo") * -2
+    assert str(ex.value) == "Invalid count: -2"
+    with pytest.raises(ValueError) as ex:
+        _ = 0 * logged.info("foo")
+    assert str(ex.value) == "Invalid count: 0"
+    with pytest.raises(ValueError) as ex:
+        _ = logged.info("foo") * False
+    assert str(ex.value) == "Invalid count: False"
+
+
+def test_logged_mul_type_fail() -> None:
+    with pytest.raises(TypeError) as ex:
+        _ = logged.info("foo") * "2"  # type: ignore[operator]
+    assert str(ex.value) == "Invalid count: '2'"
+    with pytest.raises(TypeError) as ex:
+        _ = "2" * logged.info("foo")  # type: ignore[operator]
+    assert str(ex.value) == "Invalid count: '2'"
