@@ -24,6 +24,7 @@ Supported frameworks:
 .. toctree::
    :maxdepth: 1
 
+   anyio
    trio
 
 .. seealso::
