@@ -9,6 +9,7 @@ Use :meth:`Logot.await_for` to pause your test until the expected logs arrive or
 
    from logot import Logot, logged
 
+   @pytest.mark.anyio
    async def test_app(logot: Logot) -> None:
       async with anyio.create_task_group() as tg:
          tg.start_soon(app.start)
