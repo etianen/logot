@@ -20,6 +20,7 @@ jobs:
           - python-version: "3.14"
           - python-version: "3.15"
           # - python-version: "3.16-dev"
+          - lib-versions: "anyio~=4.17.0"
           - lib-versions: "loguru~=0.6.0"
           - lib-versions: "loguru~=0.7.0"
           - lib-versions: "pytest~=7.0"
@@ -62,7 +63,7 @@ jobs:
       - name: Install dependencies
         run: poetry install --all-extras --no-root
       - name: Install lib versions
-        run: pip install -e .[loguru,pytest,structlog,trio] ${{ matrix.lib-versions }}
+        run: pip install -e .[anyio,loguru,pytest,structlog,trio] ${{ matrix.lib-versions }}
       # Run checks.
       - name: Check (ruff)
         run: ruff check

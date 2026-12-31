@@ -7,24 +7,15 @@ Use :meth:`Logot.await_for` to pause your test until the expected logs arrive or
 
 .. code:: python
 
-   import logging
-
-   import anyio
-   import pytest
-
    from logot import Logot, logged
 
-   async def start() -> None:
-      logging.info("App started")
-
-   @pytest.mark.anyio
    async def test_app(logot: Logot) -> None:
-      async with anyio.create_task_group() as tasks:
-         tasks.start_soon(start)
+      async with anyio.create_task_group() as tg:
+         tg.start_soon(app.start)
          await logot.await_for(logged.info("App started"))
 
-:class:`logot.anyio.AnyioWaiter` selects the native waiter for the active :mod:`anyio` backend, so the same test can
-run on both :mod:`asyncio` and :mod:`trio`.
+:class:`logot.anyio.AnyioWaiter` works with any :mod:`anyio` backend, so the same test can run on both :mod:`asyncio`
+and :mod:`trio`.
 
 .. note::
 
@@ -44,12 +35,6 @@ Ensure :mod:`logot` is installed alongside a compatible :mod:`anyio` version by 
 .. code:: bash
 
    pip install 'logot[anyio]'
-
-To test both backends, also install a compatible :mod:`trio` version:
-
-.. code:: bash
-
-   pip install 'logot[anyio,trio]' 'anyio[trio]'
 
 .. seealso::
 
@@ -86,7 +71,6 @@ Enable :mod:`anyio` support in your :class:`logot.unittest.LogotTestCase`:
 .. code:: python
 
    from logot.anyio import AnyioWaiter
-   from logot.unittest import LogotTestCase
 
    class MyAppTest(LogotTestCase):
       logot_async_waiter = AnyioWaiter
@@ -103,7 +87,6 @@ Enable :mod:`anyio` support for your :class:`Logot` instance:
 
 .. code:: python
 
-   from logot import Logot
    from logot.anyio import AnyioWaiter
 
    logot = Logot(async_waiter=AnyioWaiter)
