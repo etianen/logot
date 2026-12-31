@@ -210,7 +210,7 @@ class _MatcherLogged(Logged):
         # Matchers are not always hashable, so fall back to hashing by identity. Hashing is only used to find duplicate
         # alternatives, and a duplicate that is not found is still matched correctly.
         try:
-            return hash((self.matchers,))
+            return hash(self.matchers)
         except TypeError:
             return id(self)
 
@@ -305,9 +305,11 @@ class _UnorderedAllLogged(_ComposedLogged):
             else:
                 if reduced_items is None:
                     reduced_items = {first_reduced_item}
-                if logged in reduced_items:
-                    continue
+                # Add the logged item and check whether the set grew, which only hashes it once.
+                reduced_items_len = len(reduced_items)
                 reduced_items.add(logged)
+                if len(reduced_items) == reduced_items_len:
+                    continue
             # Handle full reduction.
             if reduced is None:
                 alternatives.append(
