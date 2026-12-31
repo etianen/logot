@@ -12,6 +12,7 @@ dynamic = ["classifiers", "dependencies", "requires-python"]
 logot = "logot._pytest"
 
 [project.optional-dependencies]
+anyio = ["anyio>=4,<5", "sniffio>=1,<2"]
 loguru = ["loguru>=0.6,<0.8"]
 pytest = ["pytest>=7,<10"]
 structlog = ["structlog>=23.3,<27"]
