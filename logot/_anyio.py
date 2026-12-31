@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from sniffio import current_async_library
+import anyio
+from anyio.lowlevel import current_token
 
-from logot._asyncio import AsyncioWaiter
 from logot._wait import AsyncWaiter
 
 
@@ -11,21 +11,15 @@ class AnyioWaiter(AsyncWaiter):
     A :class:`logot.AsyncWaiter` implementation for :mod:`anyio`.
     """
 
-    __slots__ = ("_waiter",)
+    __slots__ = ("_token", "_event")
 
     def __init__(self) -> None:
-        # Delegate to the native waiter for the running `anyio` backend.
-        self._waiter: AsyncWaiter
-        if current_async_library() == "trio":
-            # Import `trio` support lazily, since it's an optional `anyio` backend.
-            from logot._trio import TrioWaiter
-
-            self._waiter = TrioWaiter()
-        else:
-            self._waiter = AsyncioWaiter()
+        self._token = current_token()
+        self._event = anyio.Event()
 
     def release(self) -> None:
-        self._waiter.release()
+        self._token.try_run_sync_soon(self._event.set)
 
     async def wait(self, *, timeout: float) -> None:
-        await self._waiter.wait(timeout=timeout)
+        with anyio.move_on_after(timeout):
+            await self._event.wait()

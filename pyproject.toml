@@ -12,7 +12,7 @@ dynamic = ["classifiers", "dependencies", "requires-python"]
 logot = "logot._pytest"
 
 [project.optional-dependencies]
-anyio = ["anyio>=4,<5", "sniffio>=1,<2"]
+anyio = ["anyio>=4.17,<5"]
 loguru = ["loguru>=0.6,<0.8"]
 pytest = ["pytest>=7,<10"]
 structlog = ["structlog>=23.3,<27"]
@@ -28,6 +28,7 @@ Tracker = "https://github.com/etianen/logot/issues"
 [tool.poetry]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
+    "Framework :: AnyIO",
     "Framework :: AsyncIO",
     "Framework :: Pytest",
     "Framework :: Trio",
