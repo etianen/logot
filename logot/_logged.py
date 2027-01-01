@@ -336,7 +336,7 @@ class _UnorderedAllLogged(_ComposedLogged):
         # Handle no reduction.
         if not alternatives:
             return self
-        return _AlternativesLogged.from_reduce(tuple(alternatives))
+        return _AlternativesLogged.from_alternatives(alternatives)
 
     def __repr__(self) -> str:
         return f"({' & '.join(map(repr, self.logged_items))})"
@@ -381,7 +381,7 @@ class _AlternativesLogged(_ComposedLogged):
     __slots__ = ()
 
     @classmethod
-    def from_reduce(cls, logged_items: tuple[Logged, ...]) -> Logged:
+    def from_alternatives(cls, logged_items: list[Logged]) -> Logged:
         # A single alternative needs no further work. This is the usual result of an unambiguous reduction.
         if len(logged_items) == 1:
             return logged_items[0]
@@ -394,7 +394,7 @@ class _AlternativesLogged(_ComposedLogged):
                 alternatives.append(logged)
         # Drop duplicate alternatives, so each distinct partial match is only tracked once. The first of each is kept,
         # so the first alternative is always the one a greedy match would have picked.
-        return super().from_reduce(tuple(dict.fromkeys(alternatives)))
+        return cls.from_reduce(tuple(dict.fromkeys(alternatives)))
 
     def reduce(self, captured: Captured) -> Logged | None:
         reduced_items: list[Logged] | None = None
@@ -411,7 +411,7 @@ class _AlternativesLogged(_ComposedLogged):
         # Handle no reduction.
         if reduced_items is None:
             return self
-        return _AlternativesLogged.from_reduce(tuple(reduced_items))
+        return _AlternativesLogged.from_alternatives(reduced_items)
 
     def __repr__(self) -> str:
         return repr(self.logged_items[0])
