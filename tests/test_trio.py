@@ -48,3 +48,10 @@ async def test_await_for_fail(logot: Logot) -> None:
         "",
         "[INFO] foo bar",
     )
+
+
+@trio_test
+async def test_await_for_cancel(logot: Logot) -> None:
+    with trio.move_on_after(0.1) as cancel_scope:
+        await logot.await_for(logged.info("foo bar"))
+    assert cancel_scope.cancelled_caught

@@ -27,6 +27,7 @@ autodoc_preserve_defaults = True
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3/", None),
+    "anyio": ("https://anyio.readthedocs.io/en/latest/", None),
     "loguru": ("https://loguru.readthedocs.io/en/latest/", None),
     "pytest": ("https://docs.pytest.org/en/latest/", None),
     "structlog": ("https://www.structlog.org/en/latest/", None),
@@ -34,3 +35,6 @@ intersphinx_mapping = {
 }
 
 nitpicky = True
+
+# The `anyio` docs do not define a module target for intersphinx.
+nitpick_ignore = [("py:mod", "anyio")]

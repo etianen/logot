@@ -57,8 +57,8 @@ Testing this code with :mod:`logot` is easy!
    def test_poll_daemon(logot: Logot) -> None:
       app.start_poll()
       for _ in range(3):
-         logot.wait_for(logged.info("Poll started"))
-         logot.wait_for(logged.info("Poll finished"))
+         logot.wait_for(logged.debug("Poll started"))
+         logot.wait_for(logged.debug("Poll finished"))
 
 
 .. _index-testing-threaded:

@@ -4,7 +4,7 @@ from typing import cast
 
 import pytest
 
-from logot._validate import validate_level, validate_name, validate_timeout
+from logot._validate import validate_count, validate_level, validate_name, validate_timeout
 
 
 def test_validate_level_str_pass() -> None:
@@ -49,3 +49,27 @@ def test_validate_timeout_type_fail() -> None:
     with pytest.raises(TypeError) as ex:
         validate_timeout(cast(float, "boom!"))
     assert str(ex.value) == "Invalid timeout: 'boom!'"
+
+
+def test_validate_count_int_pass() -> None:
+    assert validate_count(1) == 1
+    assert validate_count(3) == 3
+    assert validate_count(True) == 1
+
+
+def test_validate_count_value_fail() -> None:
+    with pytest.raises(ValueError) as ex:
+        validate_count(0)
+    assert str(ex.value) == "Invalid count: 0"
+    with pytest.raises(ValueError) as ex:
+        validate_count(-2)
+    assert str(ex.value) == "Invalid count: -2"
+    with pytest.raises(ValueError) as ex:
+        validate_count(False)
+    assert str(ex.value) == "Invalid count: False"
+
+
+def test_validate_count_type_fail() -> None:
+    with pytest.raises(TypeError) as ex:
+        validate_count(cast(int, "2"))
+    assert str(ex.value) == "Invalid count: '2'"

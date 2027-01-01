@@ -27,3 +27,13 @@ def validate_timeout(timeout: float) -> float:
         raise ValueError(f"Invalid timeout: {timeout!r}")
     # Handle invalid timeout.
     raise TypeError(f"Invalid timeout: {timeout!r}")
+
+
+def validate_count(count: int) -> int:
+    # Handle `int` count.
+    if isinstance(count, int):
+        if count >= 1:
+            return count
+        raise ValueError(f"Invalid count: {count!r}")
+    # Handle invalid count.
+    raise TypeError(f"Invalid count: {count!r}")
