@@ -365,7 +365,7 @@ class _AnyLogged(_ComposedLogged):
         # Handle no reduction.
         if reduced_items is None:
             return self
-        return self.from_reduce(tuple(reduced_items))
+        return _AnyLogged(tuple(reduced_items))
 
     def __repr__(self) -> str:
         return f"({' | '.join(map(repr, self.logged_items))})"
@@ -377,7 +377,7 @@ class _AnyLogged(_ComposedLogged):
 
 
 # Every way that an ambiguous `&` can still be fully reduced. This is only ever created by reducing a `&`.
-class _AlternativesLogged(_AnyLogged):
+class _AlternativesLogged(_ComposedLogged):
     __slots__ = ()
 
     @classmethod
@@ -395,6 +395,23 @@ class _AlternativesLogged(_AnyLogged):
         # Drop duplicate alternatives, so each distinct partial match is only tracked once. The first of each is kept,
         # so the first alternative is always the one a greedy match would have picked.
         return super().from_reduce(tuple(dict.fromkeys(alternatives)))
+
+    def reduce(self, captured: Captured) -> Logged | None:
+        reduced_items: list[Logged] | None = None
+        for n, logged in enumerate(self.logged_items):
+            reduced = logged.reduce(captured)
+            # Handle full reduction.
+            if reduced is None:
+                return None
+            # Handle partial reduction. The same record can advance several alternatives.
+            if reduced is not logged:
+                if reduced_items is None:
+                    reduced_items = [*self.logged_items]
+                reduced_items[n] = reduced
+        # Handle no reduction.
+        if reduced_items is None:
+            return self
+        return _AlternativesLogged.from_reduce(tuple(reduced_items))
 
     def __repr__(self) -> str:
         return repr(self.logged_items[0])
