@@ -444,10 +444,8 @@ def test_any_logged_reduce_ambiguous() -> None:
 def test_alternatives_logged_repr() -> None:
     foo = logged.info("foo")
     bar = logged.info("bar")
-    assert (
-        repr((foo & (foo >> bar)).reduce(Captured("INFO", "foo")))
-        == "alternatives((log('INFO', 'foo') >> log('INFO', 'bar')), (log('INFO', 'foo') & log('INFO', 'bar')))"
-    )
+    # Only the first alternative is shown, which is the one a greedy match would have picked.
+    assert repr((foo & (foo >> bar)).reduce(Captured("INFO", "foo"))) == "(log('INFO', 'foo') >> log('INFO', 'bar'))"
 
 
 def test_alternatives_logged_str() -> None:
