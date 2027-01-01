@@ -217,12 +217,13 @@ class _MatcherLogged(Logged):
     matchers: tuple[Matcher, ...]
 
     def __hash__(self) -> int:
-        # Matchers are not always hashable, so fall back to hashing by identity. Hashing is only used to find duplicate
-        # alternatives, and a duplicate that is not found is still matched correctly.
         try:
             return hash(self.matchers)
         except TypeError:
-            return id(self)
+            # Matchers are not always hashable. Logged items with one that is not all share a hash, so equal logged
+            # items still have equal hashes. Hashing is only used to find duplicate alternatives, which are then
+            # compared for equality.
+            return 0
 
     def reduce(self, captured: Captured) -> Logged | None:
         # Handle full reduction.

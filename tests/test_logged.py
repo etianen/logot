@@ -332,10 +332,13 @@ def test_unordered_all_logged_reduce_alternatives_nested() -> None:
 
 
 def test_unordered_all_logged_reduce_unhashable() -> None:
-    # Matchers are not always hashable, so logged items fall back to being hashed by identity.
+    # Matchers are not always hashable, but equal logged items still have equal hashes.
     exc = ExampleException("boom")
     foo = logged.error("foo", exc_info=exc)
+    assert hash(foo) == hash(logged.error("foo", exc_info=exc))
     assert (foo & foo & foo).reduce(Captured("ERROR", "foo", exc_info=exc)) == foo & foo
+    # Equal logged items are interchangeable even when they are not the same object.
+    assert (foo & logged.error("foo", exc_info=exc)).reduce(Captured("ERROR", "foo", exc_info=exc)) == foo
 
 
 def test_any_logged_repr() -> None:

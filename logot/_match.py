@@ -12,7 +12,11 @@ class Matcher(ABC):
     ``*matchers``.
 
     Subclasses should typically be a :func:`dataclasses.dataclass` with ``frozen=True`` to ensure immutability and
-    provide an automatic ``__repr__`` implementation.
+    provide automatic ``__repr__``, ``__eq__`` and ``__hash__`` implementations.
+
+    .. important::
+
+        Matchers that compare equal must match the same logs.
 
     .. note::
 
