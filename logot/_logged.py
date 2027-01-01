@@ -10,6 +10,7 @@ from logot._match import Matcher
 from logot._msg import msg_matcher
 from logot._name import name_matcher
 from logot._typing import ExcInfo, Level, Name, Wildcard
+from logot._validate import validate_count
 
 
 class Logged(ABC):
@@ -39,6 +40,15 @@ class Logged(ABC):
 
     def __or__(self, logged: Logged) -> Logged:
         return _AnyLogged.from_compose(self, logged)
+
+    def __mul__(self, count: int) -> Logged:
+        count = validate_count(count)
+        if count == 1:
+            return self
+        logged_items = self.logged_items if isinstance(self, _OrderedAllLogged) else (self,)
+        return _OrderedAllLogged(logged_items * count)
+
+    __rmul__ = __mul__
 
     def __str__(self) -> str:
         return self._str(indent="")

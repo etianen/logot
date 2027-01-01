@@ -97,3 +97,19 @@ If multiple alternatives start with the same log, one occurrence advances all of
          (started >> logged.info("Completed"))
          | (started >> logged.error("Failed"))
       )
+
+
+Repeated logs
+~~~~~~~~~~~~~
+
+Use the ``*`` operator to wait for a log pattern repeated sequentially a fixed number of times:
+
+.. code:: python
+
+   from logot import Logot, logged
+
+   def test_poll_daemon(logot: Logot) -> None:
+      app.start_poll()
+      logot.wait_for(
+         (logged.debug("Poll started") >> logged.debug("Poll finished")) * 3
+      )
