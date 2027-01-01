@@ -216,15 +216,6 @@ class _MatcherLogged(Logged):
     __slots__ = ("matchers",)
     matchers: tuple[Matcher, ...]
 
-    def __hash__(self) -> int:
-        try:
-            return hash(self.matchers)
-        except TypeError:
-            # Matchers are not always hashable. Logged items with one that is not all share a hash, so equal logged
-            # items still have equal hashes. Hashing is only used to find duplicate alternatives, which are then
-            # compared for equality.
-            return 0
-
     def reduce(self, captured: Captured) -> Logged | None:
         # Handle full reduction.
         if all(matcher.match(captured) for matcher in self.matchers):
@@ -300,7 +291,7 @@ class _UnorderedAllLogged(_ComposedLogged):
         # a full reduction. Keep every choice as an alternative instead of committing to the first.
         alternatives: list[Logged] = []
         first_reduced_item: Logged | None = None
-        reduced_items: set[Logged] | None = None
+        reduced_items: list[Logged] | None = None
         for n, logged in enumerate(self.logged_items):
             reduced = logged.reduce(captured)
             # Skip logged items that were not reduced.
@@ -309,18 +300,17 @@ class _UnorderedAllLogged(_ComposedLogged):
             # Skip logged items that equal an earlier one, such as the second `foo` in `foo & foo`. The record only
             # reduces one logged item, and it makes no difference which of two equal ones that is. The skipped
             # logged item is still part of the earlier alternative, so it still has to be matched by a later record.
-            # An equal earlier logged item would also have been reduced, so only those need to be compared. Nothing is
-            # hashed until a second logged item is reduced, which keeps an unambiguous reduction cheap.
+            # An equal earlier logged item would also have been reduced, so only those need to be compared. They are
+            # compared for equality instead of being hashed, since matchers are not always hashable. Nothing is
+            # compared until a second logged item is reduced, which keeps an unambiguous reduction cheap.
             if first_reduced_item is None:
                 first_reduced_item = logged
             else:
                 if reduced_items is None:
-                    reduced_items = {first_reduced_item}
-                # Add the logged item and check whether the set grew, which only hashes it once.
-                reduced_items_len = len(reduced_items)
-                reduced_items.add(logged)
-                if len(reduced_items) == reduced_items_len:
+                    reduced_items = [first_reduced_item]
+                if logged in reduced_items:
                     continue
+                reduced_items.append(logged)
             # Handle full reduction.
             if reduced is None:
                 alternatives.append(
@@ -394,8 +384,13 @@ class _AlternativesLogged(_ComposedLogged):
             else:
                 alternatives.append(logged)
         # Drop duplicate alternatives, so each distinct partial match is only tracked once. The first of each is kept,
-        # so the first alternative is always the one a greedy match would have picked.
-        return cls.from_reduce(tuple(dict.fromkeys(alternatives)))
+        # so the first alternative is always the one a greedy match would have picked. Alternatives are compared for
+        # equality instead of being hashed, since matchers are not always hashable.
+        unique_alternatives: list[Logged] = []
+        for alternative in alternatives:
+            if alternative not in unique_alternatives:
+                unique_alternatives.append(alternative)
+        return cls.from_reduce(tuple(unique_alternatives))
 
     def reduce(self, captured: Captured) -> Logged | None:
         reduced_items: list[Logged] | None = None

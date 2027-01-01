@@ -4,7 +4,7 @@ import pytest
 
 from logot import Captured, Logged, logged
 from logot._logged import _AlternativesLogged
-from tests import CustomMatcher, ExampleException, UnhashableMatcher, lines
+from tests import CustomMatcher, ExampleException, lines
 
 
 def assert_reduce(logged: Logged | None, *captured_items: Captured) -> None:
@@ -332,12 +332,18 @@ def test_unordered_all_logged_reduce_alternatives_nested() -> None:
 
 
 def test_unordered_all_logged_reduce_unhashable() -> None:
-    # Matchers are not always hashable, but equal logged items still have equal hashes.
-    foo = logged.info("foo", UnhashableMatcher())
-    assert hash(foo) == hash(logged.info("foo", UnhashableMatcher()))
-    assert (foo & foo & foo).reduce(Captured("INFO", "foo")) == foo & foo
+    # Matchers are not always hashable, so logged items are compared for equality instead of being hashed.
+    exc = ExampleException("boom")
+    foo = logged.info("foo")
+    bar = logged.info("bar")
+    boom = logged.error("boom", exc_info=exc)
+    assert (boom & boom & boom).reduce(Captured("ERROR", "boom", exc_info=exc)) == boom & boom
     # Equal logged items are interchangeable even when they are not the same object.
-    assert (foo & logged.info("foo", UnhashableMatcher())).reduce(Captured("INFO", "foo")) == foo
+    assert (boom & logged.error("boom", exc_info=exc)).reduce(Captured("ERROR", "boom", exc_info=exc)) == boom
+    # Duplicate alternatives are dropped.
+    reduced = ((foo >> boom) & (foo >> bar)).reduce(Captured("INFO", "foo"))
+    assert reduced == _AlternativesLogged((boom & (foo >> bar), (foo >> boom) & bar))
+    assert reduced.reduce(Captured("INFO", "foo")) == boom & bar
 
 
 def test_any_logged_repr() -> None:
