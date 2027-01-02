@@ -335,6 +335,8 @@ def test_unordered_all_logged_reduce_unhashable() -> None:
     # Matchers are not always hashable, but equal logged items still have equal hashes.
     foo = logged.info("foo", UnhashableMatcher())
     assert hash(foo) == hash(logged.info("foo", UnhashableMatcher()))
+    # The matchers that are hashable still make the hash distinct.
+    assert hash(foo) != hash(logged.info("bar", UnhashableMatcher()))
     assert (foo & foo & foo).reduce(Captured("INFO", "foo")) == foo & foo
     # Equal logged items are interchangeable even when they are not the same object.
     assert (foo & logged.info("foo", UnhashableMatcher())).reduce(Captured("INFO", "foo")) == foo

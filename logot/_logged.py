@@ -211,19 +211,29 @@ def _log(
     return _MatcherLogged((*matchers,))
 
 
+def _matcher_hash(matcher: Matcher) -> int:
+    try:
+        return hash(matcher)
+    except TypeError:
+        # Matchers are not always hashable. Those that are not all share a hash, so equal logged items still have equal
+        # hashes.
+        return 0
+
+
 @dataclasses.dataclass(frozen=True, repr=False)
 class _MatcherLogged(Logged):
-    __slots__ = ("matchers",)
+    __slots__ = ("matchers", "_hash")
     matchers: tuple[Matcher, ...]
 
     def __hash__(self) -> int:
+        # Hashing is only used to find duplicate alternatives, which are then compared for equality. Most logged items
+        # are never hashed, so the hash is calculated when first needed.
         try:
-            return hash(self.matchers)
-        except TypeError:
-            # Matchers are not always hashable. Logged items with one that is not all share a hash, so equal logged
-            # items still have equal hashes. Hashing is only used to find duplicate alternatives, which are then
-            # compared for equality.
-            return 0
+            return self._hash  # type: ignore[attr-defined, no-any-return]
+        except AttributeError:
+            value = hash(tuple(map(_matcher_hash, self.matchers)))
+            object.__setattr__(self, "_hash", value)
+            return value
 
     def reduce(self, captured: Captured) -> Logged | None:
         # Handle full reduction.
