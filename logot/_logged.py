@@ -390,7 +390,7 @@ class _AlternativesLogged(_ComposedLogged):
         alternatives: list[Logged] = []
         for logged in logged_items:
             if isinstance(logged, cls):
-                alternatives.extend(logged.logged_items)
+                alternatives += logged.logged_items
             else:
                 alternatives.append(logged)
         # Drop duplicate alternatives, so each distinct partial match is only tracked once. The first of each is kept,
