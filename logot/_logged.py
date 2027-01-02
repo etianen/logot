@@ -373,17 +373,16 @@ class _AlternativesLogged(_ComposedLogged):
         alternatives: list[Logged] = []
         for logged in logged_items:
             if isinstance(logged, cls):
-                alternatives.extend(logged.logged_items)
-            else:
+                for logged_item in logged.logged_items:
+                    if logged_item not in alternatives:
+                        alternatives.append(logged_item)
+            elif logged not in alternatives:
                 alternatives.append(logged)
-        # Drop duplicate alternatives, so each distinct partial match is only tracked once. The first of each is kept,
-        # so the first alternative is always the one a greedy match would have picked. Alternatives are compared for
-        # equality instead of being hashed, since matchers are not always hashable.
-        unique_alternatives: list[Logged] = []
-        for alternative in alternatives:
-            if alternative not in unique_alternatives:
-                unique_alternatives.append(alternative)
-        return cls.from_reduce(tuple(unique_alternatives))
+        # If there is a single alternative, do not wrap it.
+        if len(alternatives) == 1:
+            return alternatives[0]
+        # Wrap the logged items.
+        return cls(tuple(alternatives))
 
     def reduce(self, captured: Captured) -> Logged | None:
         reduced_items: list[Logged] | None = None
