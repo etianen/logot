@@ -369,7 +369,7 @@ class _AlternativesLogged(_ComposedLogged):
         # A single alternative needs no further work. This is the usual result of an unambiguous reduction.
         if len(logged_items) == 1:
             return logged_items[0]
-        # Flatten nested alternatives.
+        # Flatten nested alternatives and drop duplicates.
         alternatives: list[Logged] = []
         for logged in logged_items:
             if isinstance(logged, cls):
