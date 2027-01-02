@@ -211,10 +211,29 @@ def _log(
     return _MatcherLogged((*matchers,))
 
 
+def _matcher_hash(matcher: Matcher) -> int:
+    try:
+        return hash(matcher)
+    except TypeError:
+        # Matchers are not always hashable. Those that are not all share a hash, so equal logged items still have equal
+        # hashes.
+        return 0
+
+
 @dataclasses.dataclass(frozen=True, repr=False)
 class _MatcherLogged(Logged):
-    __slots__ = ("matchers",)
+    __slots__ = ("matchers", "_hash")
     matchers: tuple[Matcher, ...]
+
+    def __hash__(self) -> int:
+        # Hashing is only used to find duplicate alternatives, which are then compared for equality. Most logged items
+        # are never hashed, so the hash is calculated when first needed.
+        try:
+            return self._hash  # type: ignore[attr-defined, no-any-return]
+        except AttributeError:
+            value = hash(tuple(map(_matcher_hash, self.matchers)))
+            object.__setattr__(self, "_hash", value)
+            return value
 
     def reduce(self, captured: Captured) -> Logged | None:
         # Handle full reduction.
@@ -239,6 +258,10 @@ class _ComposedLogged(Logged):
     def __post_init__(self) -> None:
         assert len(self.logged_items) > 1
 
+    def __hash__(self) -> int:
+        # This is faster than the default dataclass hash, which wraps the logged items in another tuple.
+        return hash(self.logged_items)
+
     @classmethod
     def from_compose(cls, logged_a: Logged, logged_b: Logged) -> Logged:
         # If possible, flatten nested logged items of the same type.
@@ -252,7 +275,7 @@ class _ComposedLogged(Logged):
         return cls((logged_a, logged_b))
 
     @classmethod
-    def from_reduce(cls, logged_items: tuple[Logged, ...]) -> Logged | None:
+    def from_reduce(cls, logged_items: tuple[Logged, ...]) -> Logged:
         assert logged_items
         # If there is a single logged item, do not wrap it.
         if len(logged_items) == 1:
@@ -287,16 +310,48 @@ class _UnorderedAllLogged(_ComposedLogged):
     __slots__ = ()
 
     def reduce(self, captured: Captured) -> Logged | None:
+        # The same record can reduce any one of several logged items, and only later records show which choice leads to
+        # a full reduction. Keep every choice as an alternative instead of committing to the first.
+        alternatives: list[Logged] = []
+        first_reduced_item: Logged | None = None
+        reduced_items: set[Logged] | None = None
         for n, logged in enumerate(self.logged_items):
             reduced = logged.reduce(captured)
+            # Skip logged items that were not reduced.
+            if reduced is logged:
+                continue
+            # Skip logged items that equal an earlier one, such as the second `foo` in `foo & foo`. The record only
+            # reduces one logged item, and it makes no difference which of two equal ones that is. The skipped
+            # logged item is still part of the earlier alternative, so it still has to be matched by a later record.
+            # An equal earlier logged item would also have been reduced, so only those need to be compared. Nothing is
+            # hashed until a second logged item is reduced, which keeps an unambiguous reduction cheap.
+            if first_reduced_item is None:
+                first_reduced_item = logged
+            else:
+                if reduced_items is None:
+                    reduced_items = {first_reduced_item}
+                # Add the logged item and check whether the set grew, which only hashes it once.
+                reduced_items_len = len(reduced_items)
+                reduced_items.add(logged)
+                if len(reduced_items) == reduced_items_len:
+                    continue
             # Handle full reduction.
             if reduced is None:
-                return _UnorderedAllLogged.from_reduce((*self.logged_items[:n], *self.logged_items[n + 1 :]))
+                alternatives.append(
+                    _UnorderedAllLogged.from_reduce((*self.logged_items[:n], *self.logged_items[n + 1 :]))
+                )
+            # Handle partial reduction to a nested `&`, which is flattened.
+            elif isinstance(reduced, _UnorderedAllLogged):
+                alternatives.append(
+                    _UnorderedAllLogged((*self.logged_items[:n], *reduced.logged_items, *self.logged_items[n + 1 :]))
+                )
             # Handle partial reduction.
-            if reduced is not logged:
-                return _UnorderedAllLogged((*self.logged_items[:n], reduced, *self.logged_items[n + 1 :]))
+            else:
+                alternatives.append(_UnorderedAllLogged((*self.logged_items[:n], reduced, *self.logged_items[n + 1 :])))
         # Handle no reduction.
-        return self
+        if not alternatives:
+            return self
+        return _AlternativesLogged.from_alternatives(alternatives)
 
     def __repr__(self) -> str:
         return f"({' & '.join(map(repr, self.logged_items))})"
@@ -334,3 +389,47 @@ class _AnyLogged(_ComposedLogged):
         nested_indent = indent + "  "
         logged_items_str = "".join(f"\n{indent}- {logged._str(indent=nested_indent)}" for logged in self.logged_items)
         return f"Any:{logged_items_str}"
+
+
+# Every way that an ambiguous `&` can still be fully reduced. This is only ever created by reducing a `&`.
+class _AlternativesLogged(_ComposedLogged):
+    __slots__ = ()
+
+    @classmethod
+    def from_alternatives(cls, logged_items: list[Logged]) -> Logged:
+        # A single alternative needs no further work. This is the usual result of an unambiguous reduction.
+        if len(logged_items) == 1:
+            return logged_items[0]
+        # Flatten nested alternatives.
+        alternatives: list[Logged] = []
+        for logged in logged_items:
+            if isinstance(logged, cls):
+                alternatives += logged.logged_items
+            else:
+                alternatives.append(logged)
+        # Drop duplicate alternatives, so each distinct partial match is only tracked once. The first of each is kept,
+        # so the first alternative is always the one a greedy match would have picked.
+        return cls.from_reduce(tuple(dict.fromkeys(alternatives)))
+
+    def reduce(self, captured: Captured) -> Logged | None:
+        reduced_items: list[Logged] | None = None
+        for n, logged in enumerate(self.logged_items):
+            reduced = logged.reduce(captured)
+            # Handle full reduction.
+            if reduced is None:
+                return None
+            # Handle partial reduction. The same record can advance several alternatives.
+            if reduced is not logged:
+                if reduced_items is None:
+                    reduced_items = [*self.logged_items]
+                reduced_items[n] = reduced
+        # Handle no reduction.
+        if reduced_items is None:
+            return self
+        return _AlternativesLogged.from_alternatives(reduced_items)
+
+    def __repr__(self) -> str:
+        return repr(self.logged_items[0])
+
+    def _str(self, *, indent: str) -> str:
+        return self.logged_items[0]._str(indent=indent)
