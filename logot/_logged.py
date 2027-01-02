@@ -290,8 +290,7 @@ class _UnorderedAllLogged(_ComposedLogged):
         # The same record can reduce any one of several logged items, and only later records show which choice leads to
         # a full reduction. Keep every choice as an alternative instead of committing to the first.
         alternatives: list[Logged] = []
-        first_reduced_item: Logged | None = None
-        reduced_items: list[Logged] | None = None
+        reduced_items: list[Logged] = []
         for n, logged in enumerate(self.logged_items):
             reduced = logged.reduce(captured)
             # Skip logged items that were not reduced.
@@ -301,16 +300,10 @@ class _UnorderedAllLogged(_ComposedLogged):
             # reduces one logged item, and it makes no difference which of two equal ones that is. The skipped
             # logged item is still part of the earlier alternative, so it still has to be matched by a later record.
             # An equal earlier logged item would also have been reduced, so only those need to be compared. They are
-            # compared for equality instead of being hashed, since matchers are not always hashable. Nothing is
-            # compared until a second logged item is reduced, which keeps an unambiguous reduction cheap.
-            if first_reduced_item is None:
-                first_reduced_item = logged
-            else:
-                if reduced_items is None:
-                    reduced_items = [first_reduced_item]
-                if logged in reduced_items:
-                    continue
-                reduced_items.append(logged)
+            # compared for equality instead of being hashed, since matchers are not always hashable.
+            if logged in reduced_items:
+                continue
+            reduced_items.append(logged)
             # Handle full reduction.
             if reduced is None:
                 alternatives.append(
