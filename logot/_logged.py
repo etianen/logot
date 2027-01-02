@@ -258,6 +258,10 @@ class _ComposedLogged(Logged):
     def __post_init__(self) -> None:
         assert len(self.logged_items) > 1
 
+    def __hash__(self) -> int:
+        # This is faster than the default dataclass hash, which wraps the logged items in another tuple.
+        return hash(self.logged_items)
+
     @classmethod
     def from_compose(cls, logged_a: Logged, logged_b: Logged) -> Logged:
         # If possible, flatten nested logged items of the same type.
