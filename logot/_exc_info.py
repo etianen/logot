@@ -23,6 +23,14 @@ class _ExcInfoExceptionMatcher(Matcher):
     __slots__ = ("exc_info",)
     exc_info: BaseException | None
 
+    def __hash__(self) -> int:
+        try:
+            return hash(self.exc_info)
+        except TypeError:
+            # Exceptions are not always hashable, so fall back to hashing by class. Equal exceptions share a class, so
+            # equal matchers still have equal hashes.
+            return hash(self.exc_info.__class__)
+
     def match(self, captured: Captured) -> bool:
         return captured.exc_info == self.exc_info
 

@@ -20,6 +20,14 @@ class CustomMatcher(Matcher):
         return True
 
 
+@dataclasses.dataclass()
+class UnhashableMatcher(Matcher):
+    __slots__ = ()
+
+    def match(self, captured: Captured) -> bool:
+        return True
+
+
 def lines(*lines: str) -> str:
     return "\n".join(lines)
 
